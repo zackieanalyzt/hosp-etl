@@ -20,7 +20,8 @@ sync_progress = {
     "items": {"progress": 0, "status": "idle", "processed": 0, "total": 0, "error": None},
     "items_summary": {"progress": 0, "status": "idle", "processed": 0, "total": 0, "error": None},
     "clinicmember_fullname": {"progress": 0, "status": "idle", "processed": 0, "total": 0, "error": None},
-    "clinicmember_main": {"progress": 0, "status": "idle", "processed": 0, "total": 0, "error": None}
+    "clinicmember_main": {"progress": 0, "status": "idle", "processed": 0, "total": 0, "error": None},
+    "clinicmember_labvisit": {"progress": 0, "status": "idle", "processed": 0, "total": 0, "error": None}
 }
 
 # กำหนดรายชื่อตารางต้นทางที่แต่ละฟังก์ชันใช้งาน
@@ -29,7 +30,8 @@ SOURCE_TABLES = {
     "items": ["opitemrece", "income", "nondrugitems", "drugitems"],
     "items_summary": ["opitemrece", "income", "nondrugitems", "drugitems"],
     "clinicmember_fullname": ["clinicmember", "patient", "clinic", "clinic_member_status", "thaiaddress"],
-    "clinicmember_main": ["clinicmember", "patient", "clinic", "clinic_member_status", "thaiaddress"]
+    "clinicmember_main": ["clinicmember", "patient", "clinic", "clinic_member_status", "thaiaddress"],
+    "clinicmember_labvisit": ["opdscreen", "clinicmember", "clinic", "lab_head", "lab_order", "lab_items"]
 }
 
 def get_current_timestamp():
@@ -798,6 +800,120 @@ def sync_clinicmember_main(start_date, end_date):
         update_progress(key, "error", 0, 0, str(e))
         raise e
 
+
+def sync_clinicmember_labvisit(start_date, end_date):
+    """6. ดึงข้อมูล LAB result ของผู้ป่วยคลินิก DM/HT และบันทึกลง Postgres Table: clinicmember_labvisit_result"""
+    key = "clinicmember_labvisit"
+    logger.info(f"เริ่มดึงข้อมูล lab visit (DM/HT) ช่วง {start_date} ถึง {end_date}...")
+    update_progress(key, "fetching", 0, 0)
+
+    # คิวรี่เดียวกับ n8n workflow — pivot lab results ของผู้ป่วย DM/HT
+    mysql_query = """
+    SELECT
+        o.hn,
+        o.vn,
+        cm.number AS clinic_member_number,
+        clinic.oldcode AS clinic,
+        o.vstdate AS visit_date,
+        TRIM(o.cc) AS cc,
+        o.bps AS bp_bps_value,
+        o.bpd AS bp_bpd_value,
+        MAX(CASE WHEN ilab.provis_labcode = '0531601' THEN l.lab_order_result END) AS hba1c,
+        MAX(CASE WHEN ilab.provis_labcode = '0531102' THEN l.lab_order_result END) AS dtx,
+        MAX(CASE WHEN ilab.provis_labcode = '0531002' THEN l.lab_order_result END) AS fbs,
+        MAX(CASE WHEN ilab.provis_labcode = '0531005' THEN l.lab_order_result END) AS cbc,
+        MAX(CASE WHEN ilab.provis_labcode = '0541402' THEN l.lab_order_result END) AS ldl,
+        MAX(CASE WHEN ilab.provis_labcode = '0541602' THEN l.lab_order_result END) AS cholesterol,
+        MAX(CASE WHEN ilab.provis_labcode = '0581904' THEN l.lab_order_result END) AS egfr,
+        MAX(CASE WHEN ilab.provis_labcode = '0581902' THEN l.lab_order_result END) AS creatinine,
+        MAX(CASE WHEN ilab.provis_labcode = '0546602' THEN l.lab_order_result END) AS triglyceride,
+        MAX(CASE WHEN ilab.provis_labcode = '0440204' THEN l.lab_order_result END) AS microalbuminuria
+    FROM (
+        SELECT vn, hn, vstdate, cc, bps, bpd
+        FROM opdscreen
+        WHERE vstdate >= %s
+          AND vstdate < %s
+    ) o
+    LEFT JOIN clinicmember cm ON o.hn = cm.hn
+    INNER JOIN clinic ON clinic.clinic = cm.clinic
+    INNER JOIN lab_head lh ON lh.vn = o.vn
+    INNER JOIN lab_order l ON l.lab_order_number = lh.lab_order_number
+    INNER JOIN lab_items ilab ON ilab.lab_items_code = l.lab_items_code
+    WHERE UPPER(clinic.oldcode) IN ('DM','HT')
+    GROUP BY
+        o.vn, o.hn, cm.number, clinic.oldcode, o.vstdate, o.cc, o.bps, o.bpd
+    ORDER BY
+        o.vstdate DESC, o.hn ASC
+    """
+
+    try:
+        mysql_conn = get_mysql_connection()
+        with mysql_conn.cursor() as mysql_cur:
+            mysql_cur.execute(mysql_query, (start_date, end_date))
+            rows = mysql_cur.fetchall()
+        mysql_conn.close()
+
+        total_rows = len(rows)
+        if total_rows == 0:
+            logger.info("ไม่พบข้อมูล lab visit (DM/HT) ใหม่")
+            update_progress(key, "completed", 0, 0)
+            return 0
+
+        logger.info(f"ดึงข้อมูลจาก MySQL สำเร็จ {total_rows} แถว กำลังบันทึกแบบแบ่งส่วน...")
+        update_progress(key, "inserting", 0, total_rows)
+
+        lastexec = get_current_timestamp()
+
+        insert_query = """
+        INSERT INTO clinicmember_labvisit_result (
+            hn, vn, clinic_member_number, clinic, visit_date, cc,
+            bp_bps_value, bp_bpd_value,
+            hba1c, dtx, fbs, cbc, ldl, cholesterol, egfr, creatinine, triglyceride, microalbuminuria,
+            lastexec, querystartdate, queryenddate
+        ) VALUES %s;
+        """
+
+        pg_conn = get_pg_connection()
+        chunk_size = 500
+        processed = 0
+
+        with pg_conn.cursor() as pg_cur:
+            # ลบข้อมูลเก่าช่วงวันที่นี้ก่อน
+            pg_cur.execute(
+                "DELETE FROM clinicmember_labvisit_result WHERE querystartdate = %s AND queryenddate = %s",
+                (start_date, end_date)
+            )
+
+            for i in range(0, total_rows, chunk_size):
+                chunk = rows[i:i + chunk_size]
+                data = [
+                    (
+                        r.get("hn"), r.get("vn"), r.get("clinic_member_number"), r.get("clinic"),
+                        r.get("visit_date"), r.get("cc"),
+                        r.get("bp_bps_value"), r.get("bp_bpd_value"),
+                        r.get("hba1c"), r.get("dtx"), r.get("fbs"), r.get("cbc"),
+                        r.get("ldl"), r.get("cholesterol"), r.get("egfr"), r.get("creatinine"),
+                        r.get("triglyceride"), r.get("microalbuminuria"),
+                        lastexec, start_date, end_date
+                    )
+                    for r in chunk
+                ]
+                execute_values(pg_cur, insert_query, data)
+                processed += len(chunk)
+                update_progress(key, "inserting", processed, total_rows)
+            pg_conn.commit()
+
+        pg_conn.close()
+        logger.info(f"บันทึกข้อมูล lab visit (DM/HT) ลง Postgres สำเร็จ {total_rows} แถว")
+        update_progress(key, "completed", total_rows, total_rows)
+        return total_rows
+
+    except Exception as e:
+        logger.error(f"เกิดข้อผิดพลาดในการรัน sync_clinicmember_labvisit: {e}")
+        update_progress(key, "error", 0, 0, str(e))
+        raise e
+
+
 def run_full_etl(start_date, end_date):
     """รันกระบวนการ ETL ทั้งหมดตามลำดับ พร้อมตรวจสอบและบันทึกประวัติ"""
     logger.info(f"============ เริ่มต้นกระบวนการ ETL แบบเต็มรูปแบบ ({start_date} ถึง {end_date}) ============")
@@ -857,6 +973,13 @@ def run_full_etl(start_date, end_date):
     except Exception as e:
         results["clinicmember_main_error"] = str(e)
         logger.error("ล้มเหลวที่ขั้นตอน sync_clinicmember_main")
+        has_error = True
+    
+    try:
+        results["clinicmember_labvisit"] = sync_clinicmember_labvisit(start_date, end_date)
+    except Exception as e:
+        results["clinicmember_labvisit_error"] = str(e)
+        logger.error("ล้มเหลวที่ขั้นตอน sync_clinicmember_labvisit")
         has_error = True
     
     # ── คำนวณจำนวน records ทั้งหมด ──

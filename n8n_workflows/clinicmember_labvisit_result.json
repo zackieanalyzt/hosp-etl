@@ -1,0 +1,372 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -896,
+        -32
+      ],
+      "id": "48de36f0-9f56-408c-9529-76554c8fc8aa",
+      "name": "When clicking 'Execute workflow'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "50a7ceed-c19d-40d5-8982-c8b58c0b6f04",
+              "name": "startDate",
+              "value": "2026-03-23",
+              "type": "string"
+            },
+            {
+              "id": "1ce26f44-5058-4672-b7c0-e52fac0fb053",
+              "name": "endDate",
+              "value": "2026-07-14",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -640,
+        -32
+      ],
+      "id": "a5e87469-372a-4572-9a48-dc2b3bbfa3a4",
+      "name": "Set Date Parameters"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    o.hn,\n    o.vn,\n    cm.number AS clinic_member_number,\n    clinic.oldcode AS clinic,\n    o.vstdate AS visit_date,\n    TRIM(o.cc) ,\n    o.bps AS bp_bps_value,\n    o.bpd AS bp_bpd_value,\n\n    -- Pivot LAB results\n    MAX(CASE WHEN ilab.provis_labcode = '0531601' THEN l.lab_order_result END) AS HbA1C,\n    MAX(CASE WHEN ilab.provis_labcode = '0531102' THEN l.lab_order_result END) AS DTX,\n    MAX(CASE WHEN ilab.provis_labcode = '0531002' THEN l.lab_order_result END) AS FBS,\n    MAX(CASE WHEN ilab.provis_labcode = '0531005' THEN l.lab_order_result END) AS CBC,\n    MAX(CASE WHEN ilab.provis_labcode = '0541402' THEN l.lab_order_result END) AS LDL,\n    MAX(CASE WHEN ilab.provis_labcode = '0541602' THEN l.lab_order_result END) AS Cholesterol,\n    MAX(CASE WHEN ilab.provis_labcode = '0581904' THEN l.lab_order_result END) AS eGFR,\n    MAX(CASE WHEN ilab.provis_labcode = '0581902' THEN l.lab_order_result END) AS Creatinine,\n    MAX(CASE WHEN ilab.provis_labcode = '0546602' THEN l.lab_order_result END) AS Triglyceride,\n    MAX(CASE WHEN ilab.provis_labcode = '0440204' THEN l.lab_order_result END) AS Microalbuminuria\n\nFROM (\n    SELECT vn, hn, vstdate, cc, bps, bpd\n    FROM opdscreen\n    WHERE vstdate >= '{{ $json.startDate }}' \n    AND vstdate < '{{ $json.endDate }}'\n) o\nLEFT JOIN clinicmember cm ON o.hn = cm.hn\nINNER JOIN clinic ON clinic.clinic = cm.clinic \nINNER JOIN lab_head lh ON lh.vn = o.vn\nINNER JOIN lab_order l ON l.lab_order_number = lh.lab_order_number\nINNER JOIN lab_items ilab ON ilab.lab_items_code = l.lab_items_code\n\nWHERE UPPER(clinic.oldcode) IN ('DM','HT')\nGROUP BY\n    o.vn, o.hn, cm.number, clinic.oldcode, o.vstdate, o.cc, o.bps, o.bpd\nORDER BY\n    o.vstdate DESC,o.hn ASC ;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        -400,
+        -32
+      ],
+      "id": "d6a920c5-3481-4d2c-90ee-429456327bf1",
+      "name": "select lab_result for clinicmember from hosxp",
+      "credentials": {
+        "mySql": {
+          "id": "YJwa6c5FlIT0sUfj",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "clinicmember_labvisit_result",
+          "mode": "list",
+          "cachedResultName": "clinicmember_labvisit_result"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "hn": "={{ $json.hn }}",
+            "vn": "={{ $json.vn }}",
+            "clinic": "={{ $json.clinic }}",
+            "bp_bps_value": "={{ $json.bp_bps_value }}",
+            "bp_bpd_value": "={{ $json.bp_bpd_value }}",
+            "lastexec": "={{ DateTime.now().setZone('Asia/Bangkok').toFormat(\"yyyy-MM-dd HH:mm:ss\") }}",
+            "querystartdate": "={{ $('Set Date Parameters').item.json.startDate }}",
+            "queryenddate": "={{ $('Set Date Parameters').item.json.endDate }}",
+            "clinic_member_number": "={{ $json.clinic_member_number }}",
+            "visit_date": "={{ $json.visit_date }}",
+            "cc": "={{ $json.cc }}",
+            "hba1c": "={{ $json.HbA1C }}",
+            "dtx": "={{ $json.DTX }}",
+            "fbs": "={{ $json.FBS }}",
+            "cbc": "={{ $json.CBC }}",
+            "ldl": "={{ $json.LDL }}",
+            "cholesterol": "={{ $json.Cholesterol }}",
+            "egfr": "={{ $json.eGFR }}",
+            "creatinine": "={{ $json.Creatinine }}",
+            "triglyceride": "={{ $json.Triglyceride }}",
+            "microalbuminuria": "={{ $json.Microalbuminuria }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "hn",
+              "displayName": "hn",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "vn",
+              "displayName": "vn",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "clinic_member_number",
+              "displayName": "clinic_member_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "clinic",
+              "displayName": "clinic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "visit_date",
+              "displayName": "visit_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cc",
+              "displayName": "cc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "bp_bps_value",
+              "displayName": "bp_bps_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "bp_bpd_value",
+              "displayName": "bp_bpd_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hba1c",
+              "displayName": "hba1c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "dtx",
+              "displayName": "dtx",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fbs",
+              "displayName": "fbs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cbc",
+              "displayName": "cbc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ldl",
+              "displayName": "ldl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cholesterol",
+              "displayName": "cholesterol",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "egfr",
+              "displayName": "egfr",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "creatinine",
+              "displayName": "creatinine",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "triglyceride",
+              "displayName": "triglyceride",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "microalbuminuria",
+              "displayName": "microalbuminuria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "lastexec",
+              "displayName": "lastexec",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "querystartdate",
+              "displayName": "querystartdate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "queryenddate",
+              "displayName": "queryenddate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -176,
+        -32
+      ],
+      "id": "32485d07-6ac9-4336-842f-ba78ef3448df",
+      "name": "insert to clinicmember_labvisit_result PostgreSQL",
+      "credentials": {
+        "postgres": {
+          "id": "yeF29LNa8RliSo8u",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Set Date Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Date Parameters": {
+      "main": [
+        [
+          {
+            "node": "select lab_result for clinicmember from hosxp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "select lab_result for clinicmember from hosxp": {
+      "main": [
+        [
+          {
+            "node": "insert to clinicmember_labvisit_result PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2f78ae0a3dc8177743cbcff76d68a9fff0c0060350787ee2c072cc030c3d7400"
+  }
+}

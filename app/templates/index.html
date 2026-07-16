@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital ETL Service Dashboard</title>
+    <!-- นำเข้า Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="glass-bg"></div>
+    <div class="container">
+        <!-- ส่วนหัวข้อหลัก -->
+        <header>
+            <div class="logo-area">
+                <span class="pulse-icon">⚡</span>
+                <div>
+                    <h1>Hospital ETL Dashboard</h1>
+                    <p class="subtitle">ระบบดึงและจัดการข้อมูลเวชระเบียนโรงพยาบาลแบบอัตโนมัติ (HOSxP ➡️ Postgres)</p>
+                </div>
+            </div>
+            <div class="server-badge">
+                <span id="server-status-dot" class="dot green"></span>
+                <span id="server-status-text">กำลังเชื่อมต่อ...</span>
+            </div>
+        </header>
+
+        <!-- แถวบน: การ์ดสถานะและการควบคุม -->
+        <div class="dashboard-grid">
+            <!-- 1. การ์ดสถานะการเชื่อมต่อฐานข้อมูล -->
+            <div class="card glass-card" id="db-status-card">
+                <h2>🔌 สถานะการเชื่อมต่อฐานข้อมูล</h2>
+                <div class="status-list">
+                    <div class="status-item">
+                        <div class="status-label">
+                            <span class="db-type">MySQL</span>
+                            <span>ฐานข้อมูลโรงพยาบาล (HOSxP)</span>
+                        </div>
+                        <div id="status-mysql" class="badge gray">กำลังทดสอบ...</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-label">
+                            <span class="db-type pg">Postgres</span>
+                            <span>คลังข้อมูลปลายทาง (DW)</span>
+                        </div>
+                        <div id="status-pg" class="badge gray">กำลังทดสอบ...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. การ์ดสถานะการซิงค์ข้อมูลและ Scheduler -->
+            <div class="card glass-card" id="scheduler-card">
+                <h2>📅 ตารางเวลาและการรันอัตโนมัติ</h2>
+                <div class="scheduler-info">
+                    <div class="info-row">
+                        <span class="info-label">การรันรอบถัดไป:</span>
+                        <span id="next-run" class="info-value highlight">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">รูปแบบเวลาทำงาน (Cron):</span>
+                        <span id="cron-expr" class="info-value font-mono">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">รันระบบครั้งล่าสุดเมื่อ:</span>
+                        <span id="last-sync-time" class="info-value">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">ช่วงวันที่ล่าสุดที่ดึง:</span>
+                        <span id="last-sync-range" class="info-value">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. แผงควบคุมการรันข้อมูลด้วยตนเอง (Manual Sync) -->
+            <div class="card glass-card control-card">
+                <h2>⚙️ สั่งประมวลผลข้อมูล (Manual Sync)</h2>
+                <div class="form-group">
+                    <div class="date-pickers">
+                        <div class="input-field">
+                            <label for="start-date">วันที่เริ่มต้น (vstdate / rxdate / lastvisit)</label>
+                            <input type="date" id="start-date">
+                        </div>
+                        <div class="input-field">
+                            <label for="end-date">วันที่สิ้นสุด (ไม่นับรวมวันสุดท้าย)</label>
+                            <input type="date" id="end-date">
+                        </div>
+                    </div>
+                    
+                    <div class="actions">
+                        <button id="btn-sync" class="btn primary">
+                            <span id="btn-sync-text">🚀 เริ่มประมวลผลข้อมูลย้อนหลัง</span>
+                            <div id="btn-sync-loader" class="loader hidden"></div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- แถวกลาง: แผงควบคุมความคืบหน้าการทำงาน (ETL Progress Panel) -->
+        <div class="card glass-card pipeline-card" id="pipeline-card">
+            <div class="pipeline-header">
+                <h2>📊 แผงประมวลผลข้อมูลรายตารางและความคืบหน้า (ETL Status)</h2>
+                <div class="success-rate-container">
+                    <span>คิวรี่สืบค้นสำเร็จสะสม:</span>
+                    <span id="global-success-rate" class="success-rate-value">0%</span>
+                </div>
+            </div>
+            
+            <div class="pipeline-list" id="pipeline-list-container">
+                <!-- 1. ตาราง opd_visit -->
+                <div class="pipeline-item" id="item-opd_visit">
+                    <div class="pipeline-meta">
+                        <div class="tbl-name">ตารางปลายทาง: <strong>opd_visit</strong></div>
+                        <div class="src-tables">ตารางต้นทาง: <span class="tags font-mono">ovst, patient, opdscreen, ovstdiag, ovstist, pt_priority, pt_walk...</span></div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="pb-opd_visit" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="pt-opd_visit">รอรันระบบ (Idle)</span>
+                    </div>
+                </div>
+
+                <!-- 2. ตาราง items -->
+                <div class="pipeline-item" id="item-items">
+                    <div class="pipeline-meta">
+                        <div class="tbl-name">ตารางปลายทาง: <strong>items</strong></div>
+                        <div class="src-tables">ตารางต้นทาง: <span class="tags font-mono">opitemrece, income, nondrugitems, drugitems</span></div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="pb-items" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="pt-items">รอรันระบบ (Idle)</span>
+                    </div>
+                </div>
+
+                <!-- 3. ตาราง items_summary_by_2569 -->
+                <div class="pipeline-item" id="item-items_summary">
+                    <div class="pipeline-meta">
+                        <div class="tbl-name">ตารางปลายทาง: <strong>items_summary_by_2569</strong></div>
+                        <div class="src-tables">ตารางต้นทาง: <span class="tags font-mono">opitemrece, income, nondrugitems, drugitems</span></div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="pb-items_summary" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="pt-items_summary">รอรันระบบ (Idle)</span>
+                    </div>
+                </div>
+
+                <!-- 4. ตาราง clinicmember_fullname -->
+                <div class="pipeline-item" id="item-clinicmember_fullname">
+                    <div class="pipeline-meta">
+                        <div class="tbl-name">ตารางปลายทาง: <strong>clinicmember_fullname</strong></div>
+                        <div class="src-tables">ตารางต้นทาง: <span class="tags font-mono">clinicmember, patient, clinic, clinic_member_status, thaiaddress</span></div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="pb-clinicmember_fullname" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="pt-clinicmember_fullname">รอรันระบบ (Idle)</span>
+                    </div>
+                </div>
+
+                <!-- 5. ตาราง clinicmember (หลัก) -->
+                <div class="pipeline-item" id="item-clinicmember_main">
+                    <div class="pipeline-meta">
+                        <div class="tbl-name">ตารางปลายทาง: <strong>clinicmember (หลัก)</strong></div>
+                        <div class="src-tables">ตารางต้นทาง: <span class="tags font-mono">clinicmember, patient, clinic, clinic_member_status, thaiaddress</span></div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="pb-clinicmember_main" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-text" id="pt-clinicmember_main">รอรันระบบ (Idle)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- แถวล่าง: กล่องคอนโซล Log -->
+        <div class="card glass-card console-card">
+            <div class="console-header">
+                <h2>📜 บันทึกการทำงานของระบบ (System Logs)</h2>
+                <div class="console-actions">
+                    <span class="autoscroll-btn">
+                        <input type="checkbox" id="auto-scroll" checked>
+                        <label for="auto-scroll">เลื่อนลงล่างสุดอัตโนมัติ</label>
+                    </span>
+                    <button id="btn-refresh-log" class="btn secondary sm">🔄 รีเฟรช</button>
+                </div>
+            </div>
+            <div class="console-output" id="log-output">
+                <div class="log-line system">ระบบกำลังรอการโหลดข้อมูล...</div>
+            </div>
+        </div>
+
+        <footer>
+            <p>ระบบควบคุม ETL แบบไม่ต้องผ่าน n8n | พัฒนาด้วย FastAPI, Python และ APScheduler</p>
+        </footer>
+    </div>
+    <script src="/static/script.js"></script>
+</body>
+</html>

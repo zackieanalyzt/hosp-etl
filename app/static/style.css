@@ -602,3 +602,72 @@ footer {
     font-weight: 500;
 }
 
+/* ── Table Selector Checkboxes ── */
+.tbl-selector {
+    margin: 16px 0;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.tbl-selector-label {
+    display: block;
+    font-size: 13px;
+    color: var(--text-muted, #94a3b8);
+    margin-bottom: 10px;
+    font-weight: 500;
+}
+
+.tbl-checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.tbl-checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-primary, #e2e8f0);
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: background 0.2s;
+}
+
+.tbl-checkbox-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.tbl-checkbox-item input[type="checkbox"] {
+    accent-color: var(--primary, #14b8a6);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+.tbl-selector-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.btn-small {
+    padding: 5px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #cbd5e1);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-small:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--primary, #14b8a6);
+    color: #fff;
+}
+

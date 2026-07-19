@@ -9,7 +9,7 @@ from apscheduler.triggers.cron import CronTrigger
 from dotenv import load_dotenv
 
 from app.database import test_connections
-from app.sync import run_full_etl, logger, sync_progress, SOURCE_TABLES, get_last_sync_range
+from app.sync import run_full_etl, logger, sync_progress, SOURCE_TABLES, get_last_sync_range, ALL_TABLES
 
 # โหลดค่าคอนฟิก
 load_dotenv()
@@ -39,6 +39,7 @@ sync_status = {
 class SyncRequest(BaseModel):
     startDate: str
     endDate: str
+    tables: list[str] | None = None  # ถ้า None → ซิงค์ทั้งหมด
 
 # 1. ฟังก์ชันที่เรียกใช้โดย Scheduler (ตั้งเวลา)
 def scheduled_sync_job():
@@ -105,17 +106,18 @@ def get_status():
         "source_tables": SOURCE_TABLES,
         "query_success_rate": success_rate,
         "last_sync_range": get_last_sync_range(),
+        "available_tables": ALL_TABLES,
         "scheduler": {
             "cron_expression": cron_expr,
             "next_run_time": str(scheduler.get_job("hospital_etl_job").next_run_time) if scheduler.get_job("hospital_etl_job") else None
         }
     }
 
-def background_sync_task(start_date: str, end_date: str):
+def background_sync_task(start_date: str, end_date: str, tables: list[str] | None = None):
     """รันงาน ETL ทั้งหมดเป็น Background Task"""
     sync_status["is_running"] = True
     try:
-        res = run_full_etl(start_date, end_date)
+        res = run_full_etl(start_date, end_date, tables)
         sync_status["last_sync_time"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         sync_status["last_sync_result"] = res
     except Exception as e:
@@ -136,9 +138,10 @@ def trigger_manual_sync(req: SyncRequest, background_tasks: BackgroundTasks):
     if sync_status["is_running"]:
         return {"status": "error", "message": "ระบบกำลังทำการ Sync ข้อมูลอยู่ขณะนี้ กรุณารอสักครู่"}
         
-    # สั่งให้ทำงานเบื้องหลังโดยทันที เพื่อไม่ให้ API ขาดการเชื่อมต่อ
-    background_tasks.add_task(background_sync_task, req.startDate, req.endDate)
-    return {"status": "success", "message": f"เริ่มทำการดึงข้อมูลย้อนหลังช่วง {req.startDate} ถึง {req.endDate} เรียบร้อยแล้ว"}
+    # สั่งให้ทำงานเบื้องหลังโดยทันที
+    tbl_desc = ", ".join(req.tables) if req.tables else "ทั้งหมด"
+    background_tasks.add_task(background_sync_task, req.startDate, req.endDate, req.tables)
+    return {"status": "success", "message": f"เริ่มทำการดึงข้อมูลช่วง {req.startDate} ถึง {req.endDate} ({tbl_desc}) แล้ว"}
 
 @app.get("/api/logs")
 def get_logs(lines: int = 50):

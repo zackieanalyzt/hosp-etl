@@ -3,6 +3,16 @@ import logging
 from psycopg2.extras import execute_values
 from app.database import get_mysql_connection, get_pg_connection
 
+# ── Mapping: ชื่อตาราง → ฟังก์ชันซิงค์ ──
+ALL_TABLES = [
+    "opd_visit",
+    "items",
+    "items_summary",
+    "clinicmember_fullname",
+    "clinicmember_main",
+    "clinicmember_labvisit",
+]
+
 # ตั้งค่า Logging
 logging.basicConfig(
     level=logging.INFO,
@@ -914,9 +924,32 @@ def sync_clinicmember_labvisit(start_date, end_date):
         raise e
 
 
-def run_full_etl(start_date, end_date):
-    """รันกระบวนการ ETL ทั้งหมดตามลำดับ พร้อมตรวจสอบและบันทึกประวัติ"""
-    logger.info(f"============ เริ่มต้นกระบวนการ ETL แบบเต็มรูปแบบ ({start_date} ถึง {end_date}) ============")
+# ── Mapping: ชื่อตาราง → ฟังก์ชันซิงค์ ──
+SYNC_FUNCTIONS = {
+    "opd_visit": sync_opd_visit,
+    "items": sync_items,
+    "items_summary": sync_items_summary,
+    "clinicmember_fullname": sync_clinicmember_fullname,
+    "clinicmember_main": sync_clinicmember_main,
+    "clinicmember_labvisit": sync_clinicmember_labvisit,
+}
+
+
+def run_full_etl(start_date, end_date, tables=None):
+    """รันกระบวนการ ETL ตามที่เลือก พร้อมตรวจสอบและบันทึกประวัติ
+    
+    Args:
+        start_date: วันที่เริ่มต้น (str, YYYY-MM-DD)
+        end_date: วันที่สิ้นสุด (str, YYYY-MM-DD)  
+        tables: รายชื่อตารางที่ต้องการซิงค์ (list of str)
+                ถ้า None หรือ [] จะซิงค์ทั้งหมด
+    """
+    # ถ้าไม่ระบุตาราง → ซิงค์ทั้งหมด
+    if not tables:
+        tables = ALL_TABLES
+    
+    logger.info(f"============ เริ่มต้นกระบวนการ ETL ({start_date} ถึง {end_date}) ============")
+    logger.info(f"📋 ตารางที่เลือก: {', '.join(tables)}")
     
     # ── เช็คว่าตาราง audit มีอยู่หรือไม่ ──
     ensure_sync_audit_table()
@@ -940,47 +973,19 @@ def run_full_etl(start_date, end_date):
     results = {}
     has_error = False
     
-    try:
-        results["opd_visit"] = sync_opd_visit(start_date, end_date)
-    except Exception as e:
-        results["opd_visit_error"] = str(e)
-        logger.error("ล้มเหลวที่ขั้นตอน sync_opd_visit")
-        has_error = True
+    # ── รันเฉพาะตารางที่เลือก ──
+    for table_name in tables:
+        if table_name not in SYNC_FUNCTIONS:
+            logger.warning(f"⚠️ ไม่รู้จักตาราง '{table_name}' จะข้าม")
+            continue
         
-    try:
-        results["items"] = sync_items(start_date, end_date)
-    except Exception as e:
-        results["items_error"] = str(e)
-        logger.error("ล้มเหลวที่ขั้นตอน sync_items")
-        has_error = True
-        
-    try:
-        results["items_summary"] = sync_items_summary(start_date, end_date)
-    except Exception as e:
-        results["items_summary_error"] = str(e)
-        logger.error("ล้มเหลวที่ขั้นตอน sync_items_summary")
-        has_error = True
-        
-    try:
-        results["clinicmember_fullname"] = sync_clinicmember_fullname(start_date, end_date)
-    except Exception as e:
-        results["clinicmember_fullname_error"] = str(e)
-        logger.error("ล้มเหลวที่ขั้นตอน sync_clinicmember_fullname")
-        has_error = True
-        
-    try:
-        results["clinicmember_main"] = sync_clinicmember_main(start_date, end_date)
-    except Exception as e:
-        results["clinicmember_main_error"] = str(e)
-        logger.error("ล้มเหลวที่ขั้นตอน sync_clinicmember_main")
-        has_error = True
-    
-    try:
-        results["clinicmember_labvisit"] = sync_clinicmember_labvisit(start_date, end_date)
-    except Exception as e:
-        results["clinicmember_labvisit_error"] = str(e)
-        logger.error("ล้มเหลวที่ขั้นตอน sync_clinicmember_labvisit")
-        has_error = True
+        try:
+            logger.info(f"▶️  กำลังซิงค์ {table_name}...")
+            results[table_name] = SYNC_FUNCTIONS[table_name](start_date, end_date)
+        except Exception as e:
+            results[f"{table_name}_error"] = str(e)
+            logger.error(f"ล้มเหลวที่ขั้นตอน sync_{table_name}")
+            has_error = True
     
     # ── คำนวณจำนวน records ทั้งหมด ──
     total_recs = sum(v for k, v in results.items() if not k.endswith("_error") and isinstance(v, (int, float)))

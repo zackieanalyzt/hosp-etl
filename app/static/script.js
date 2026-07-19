@@ -21,6 +21,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnRefreshLog = document.getElementById("btn-refresh-log");
     
     const globalSuccessRate = document.getElementById("global-success-rate");
+    
+    // อ้างอิง Checkbox เลือกตาราง
+    const tblCheckboxes = document.querySelectorAll(".tbl-checkbox");
+    const btnSelectAll = document.getElementById("btn-select-all");
+    const btnDeselectAll = document.getElementById("btn-deselect-all");
+
+    // Select All / Deselect All
+    btnSelectAll.addEventListener("click", () => {
+        tblCheckboxes.forEach(cb => cb.checked = true);
+    });
+    btnDeselectAll.addEventListener("click", () => {
+        tblCheckboxes.forEach(cb => cb.checked = false);
+    });
 
     // กำหนดวันที่เริ่มต้นในช่องเลือก (เริ่มต้นเป็นวันนี้และเมื่อวาน)
     const today = new Date();
@@ -219,6 +232,11 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         
+        // อ่านค่าตารางที่เลือกจาก Checkbox
+        const checkedTables = [...document.querySelectorAll(".tbl-checkbox:checked")].map(cb => cb.value);
+        const totalTables = document.querySelectorAll(".tbl-checkbox").length;
+        const selectedTables = checkedTables.length === totalTables ? null : checkedTables;
+        
         const confirmMsg = `ยืนยันการเริ่มประมวลผลข้อมูลช่วงวันที่ ${start} ถึง ${end}? (ข้อมูลเก่าใน PostgreSQL ของช่วงวันที่ระบุจะถูกล้างและดึงทับใหม่)`;
         if (!confirm(confirmMsg)) return;
         
@@ -229,7 +247,11 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await fetch("/api/sync", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ startDate: start, endDate: end })
+                body: JSON.stringify({ 
+                    startDate: start, 
+                    endDate: end, 
+                    tables: selectedTables 
+                })
             });
             
             const data = await res.json();

@@ -33,20 +33,28 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnEmptyDeselectAll = document.getElementById("btn-empty-deselect-all");
 
     // Select All / Deselect All สำหรับเลือกซิงค์
-    btnSelectAll.addEventListener("click", () => {
-        tblCheckboxes.forEach(cb => cb.checked = true);
-    });
-    btnDeselectAll.addEventListener("click", () => {
-        tblCheckboxes.forEach(cb => cb.checked = false);
-    });
+    if (btnSelectAll) {
+        btnSelectAll.addEventListener("click", () => {
+            tblCheckboxes.forEach(cb => cb.checked = true);
+        });
+    }
+    if (btnDeselectAll) {
+        btnDeselectAll.addEventListener("click", () => {
+            tblCheckboxes.forEach(cb => cb.checked = false);
+        });
+    }
     
     // Select All / Deselect All สำหรับล้างข้อมูล
-    btnEmptySelectAll.addEventListener("click", () => {
-        emptyCheckboxes.forEach(cb => cb.checked = true);
-    });
-    btnEmptyDeselectAll.addEventListener("click", () => {
-        emptyCheckboxes.forEach(cb => cb.checked = false);
-    });
+    if (btnEmptySelectAll) {
+        btnEmptySelectAll.addEventListener("click", () => {
+            emptyCheckboxes.forEach(cb => cb.checked = true);
+        });
+    }
+    if (btnEmptyDeselectAll) {
+        btnEmptyDeselectAll.addEventListener("click", () => {
+            emptyCheckboxes.forEach(cb => cb.checked = false);
+        });
+    }
 
     // กำหนดวันที่เริ่มต้นในช่องเลือก (เริ่มต้นเป็นวันนี้และเมื่อวาน)
     const today = new Date();

@@ -934,8 +934,18 @@ SYNC_FUNCTIONS = {
     "clinicmember_labvisit": sync_clinicmember_labvisit,
 }
 
+# ── Mapping: ชื่อตาราง → ชื่อจริงใน PostgreSQL ──
+TABLE_MAP = {
+    "opd_visit": "opd_visit",
+    "items": "items",
+    "items_summary": "items_summary_by_2569",
+    "clinicmember_fullname": "clinicmember_fullname",
+    "clinicmember_main": "clinicmember",
+    "clinicmember_labvisit": "clinicmember_labvisit_result",
+}
 
-def run_full_etl(start_date, end_date, tables=None):
+
+def run_full_etl(start_date, end_date, tables=None, empty_first=False):
     """รันกระบวนการ ETL ตามที่เลือก พร้อมตรวจสอบและบันทึกประวัติ
     
     Args:
@@ -960,8 +970,8 @@ def run_full_etl(start_date, end_date, tables=None):
         logger.info(f"📅 ครั้งล่าสุดที่ซิงค์: {last_range['start_date']} ถึง {last_range['end_date']}"
                      f" (สถานะ: {last_range['status']}, {last_range['total_records'] or 0} records)")
     
-    # ── ตรวจสอบว่าช่วงวันที่นี้ซิงค์ไปแล้วหรือยัง ──
-    if is_date_range_synced(start_date, end_date):
+    # ── ตรวจสอบว่าช่วงวันที่นี้ซิงค์ไปแล้วหรือยัง (ยกเว้นใช้ --empty) ──
+    if not empty_first and is_date_range_synced(start_date, end_date):
         msg = f"⚠️ ช่วงวันที่ {start_date} ถึง {end_date} ได้ทำการซิงค์ไปแล้ว จะข้ามการดำเนินการ"
         logger.warning(msg)
         raise ValueError(msg)
@@ -972,6 +982,24 @@ def run_full_etl(start_date, end_date, tables=None):
     reset_progress()
     results = {}
     has_error = False
+    
+    # ── ถ้า empty_first → ล้างข้อมูลตารางที่เลือกทั้งหมดก่อน ──
+    if empty_first:
+        logger.warning("🗑️ เริ่มล้างข้อมูลตารางปลายทางที่เลือก...")
+        try:
+            pg_conn = get_pg_connection()
+            with pg_conn.cursor() as cur:
+                for table_name in tables:
+                    pg_table = TABLE_MAP.get(table_name)
+                    if pg_table:
+                        cur.execute(f"DELETE FROM {pg_table}")
+                        logger.warning(f"   🗑️ ล้างตาราง {pg_table} เรียบร้อย")
+                pg_conn.commit()
+            pg_conn.close()
+            logger.warning("✅ ล้างข้อมูลตารางปลายทางเสร็จสิ้น")
+        except Exception as e:
+            logger.error(f"❌ ล้างข้อมูลล้มเหลว: {e}")
+            raise
     
     # ── รันเฉพาะตารางที่เลือก ──
     for table_name in tables:

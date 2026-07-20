@@ -26,6 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const tblCheckboxes = document.querySelectorAll(".tbl-checkbox");
     const btnSelectAll = document.getElementById("btn-select-all");
     const btnDeselectAll = document.getElementById("btn-deselect-all");
+    const emptyFirstCheckbox = document.getElementById("empty-first");
 
     // Select All / Deselect All
     btnSelectAll.addEventListener("click", () => {
@@ -236,6 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const checkedTables = [...document.querySelectorAll(".tbl-checkbox:checked")].map(cb => cb.value);
         const totalTables = document.querySelectorAll(".tbl-checkbox").length;
         const selectedTables = checkedTables.length === totalTables ? null : checkedTables;
+        const emptyFirst = emptyFirstCheckbox.checked;
         
         const confirmMsg = `ยืนยันการเริ่มประมวลผลข้อมูลช่วงวันที่ ${start} ถึง ${end}? (ข้อมูลเก่าใน PostgreSQL ของช่วงวันที่ระบุจะถูกล้างและดึงทับใหม่)`;
         if (!confirm(confirmMsg)) return;
@@ -250,7 +252,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 body: JSON.stringify({ 
                     startDate: start, 
                     endDate: end, 
-                    tables: selectedTables 
+                    tables: selectedTables,
+                    emptyFirst: emptyFirst
                 })
             });
             

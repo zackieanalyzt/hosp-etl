@@ -40,6 +40,7 @@ class SyncRequest(BaseModel):
     startDate: str
     endDate: str
     tables: list[str] | None = None  # ถ้า None → ซิงค์ทั้งหมด
+    emptyFirst: bool = False  # ล้างข้อมูลตารางปลายทางก่อนซิงค์
 
 # 1. ฟังก์ชันที่เรียกใช้โดย Scheduler (ตั้งเวลา)
 def scheduled_sync_job():
@@ -113,11 +114,11 @@ def get_status():
         }
     }
 
-def background_sync_task(start_date: str, end_date: str, tables: list[str] | None = None):
+def background_sync_task(start_date: str, end_date: str, tables: list[str] | None = None, empty_first: bool = False):
     """รันงาน ETL ทั้งหมดเป็น Background Task"""
     sync_status["is_running"] = True
     try:
-        res = run_full_etl(start_date, end_date, tables)
+        res = run_full_etl(start_date, end_date, tables, empty_first)
         sync_status["last_sync_time"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         sync_status["last_sync_result"] = res
     except Exception as e:
@@ -140,7 +141,9 @@ def trigger_manual_sync(req: SyncRequest, background_tasks: BackgroundTasks):
         
     # สั่งให้ทำงานเบื้องหลังโดยทันที
     tbl_desc = ", ".join(req.tables) if req.tables else "ทั้งหมด"
-    background_tasks.add_task(background_sync_task, req.startDate, req.endDate, req.tables)
+    if req.emptyFirst:
+        tbl_desc += " (ล้างข้อมูลก่อน)"
+    background_tasks.add_task(background_sync_task, req.startDate, req.endDate, req.tables, req.emptyFirst)
     return {"status": "success", "message": f"เริ่มทำการดึงข้อมูลช่วง {req.startDate} ถึง {req.endDate} ({tbl_desc}) แล้ว"}
 
 @app.get("/api/logs")

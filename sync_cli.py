@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--start", help="วันที่เริ่มต้นดึงข้อมูล (YYYY-MM-DD) เช่น 2026-07-01")
     parser.add_argument("--end", help="วันที่สิ้นสุดการดึงข้อมูล (YYYY-MM-DD) เช่น 2026-07-02")
     parser.add_argument("--tables", help=f"เลือกตารางที่ต้องการซิงค์ คั่นด้วยคอมม่า เช่น opd_visit,items (มีทั้งหมด: {', '.join(ALL_TABLES)})")
+    parser.add_argument("--empty", action="store_true", help="ล้างข้อมูลตารางปลายทางก่อนซิงค์")
     args = parser.parse_args()
     
     # ── แสดงประวัติการซิงค์ครั้งล่าสุดเสมอ ──
@@ -52,10 +53,17 @@ def main():
         print(f"📋 เลือกตาราง: {', '.join(tables)}")
     else:
         print(f"📋 ตารางทั้งหมด: {', '.join(ALL_TABLES)}")
+    
+    if args.empty:
+        print("⚠️  เปิดโหมดล้างข้อมูล: จะลบข้อมูลทั้งหมดในตารางปลายทางก่อนซิงค์")
+        confirm = input("   ยืนยัน? (yes/no): ").strip().lower()
+        if confirm != "yes":
+            print("❌ ยกเลิกการทำงาน")
+            sys.exit(0)
         
     try:
         print(f"🚀 เริ่มกระบวนการ ETL จาก HOSxP ไปยัง DW ช่วง {start_date} ถึง {end_date}...")
-        results = run_full_etl(start_date, end_date, tables)
+        results = run_full_etl(start_date, end_date, tables, args.empty)
         print("\n==============================================")
         print("🎉 เสร็จสิ้นกระบวนการประมวลผลข้อมูล!")
         print("==============================================")

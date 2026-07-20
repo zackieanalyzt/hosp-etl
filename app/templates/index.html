@@ -123,10 +123,39 @@
                         </div>
                     </div>
                     
-                    <label class="empty-checkbox">
-                        <input type="checkbox" id="empty-first">
-                        🗑️ ล้างข้อมูลตารางปลายทางก่อนซิงค์ <span class="empty-warning">(⚠️ ลบข้อมูลทั้งหมดในตารางที่เลือกแล้วดึงทับใหม่)</span>
-                    </label>
+                    <div class="tbl-selector empty-selector">
+                        <label class="tbl-selector-label">🗑️ เลือกตารางที่ต้องการล้างข้อมูลก่อนซิงค์ (ไม่เลือก = ไม่ล้าง):</label>
+                        <div class="tbl-checkbox-group" id="empty-checkbox-group">
+                            <label class="tbl-checkbox-item empty-item">
+                                <input type="checkbox" class="empty-checkbox-input" value="opd_visit">
+                                <span>opd_visit</span>
+                            </label>
+                            <label class="tbl-checkbox-item empty-item">
+                                <input type="checkbox" class="empty-checkbox-input" value="items">
+                                <span>items</span>
+                            </label>
+                            <label class="tbl-checkbox-item empty-item">
+                                <input type="checkbox" class="empty-checkbox-input" value="items_summary">
+                                <span>items_summary</span>
+                            </label>
+                            <label class="tbl-checkbox-item empty-item">
+                                <input type="checkbox" class="empty-checkbox-input" value="clinicmember_fullname">
+                                <span>clinicmember_fullname</span>
+                            </label>
+                            <label class="tbl-checkbox-item empty-item">
+                                <input type="checkbox" class="empty-checkbox-input" value="clinicmember_main">
+                                <span>clinicmember (หลัก)</span>
+                            </label>
+                            <label class="tbl-checkbox-item empty-item">
+                                <input type="checkbox" class="empty-checkbox-input" value="clinicmember_labvisit">
+                                <span>clinicmember_labvisit</span>
+                            </label>
+                        </div>
+                        <div class="tbl-selector-actions">
+                            <button type="button" id="btn-empty-select-all" class="btn-small empty-btn">✅ เลือกทั้งหมด</button>
+                            <button type="button" id="btn-empty-deselect-all" class="btn-small empty-btn">⬜️ เลิกเลือกทั้งหมด</button>
+                        </div>
+                    </div>
                     
                     <div class="actions">
                         <button id="btn-sync" class="btn primary">

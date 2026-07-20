@@ -26,14 +26,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const tblCheckboxes = document.querySelectorAll(".tbl-checkbox");
     const btnSelectAll = document.getElementById("btn-select-all");
     const btnDeselectAll = document.getElementById("btn-deselect-all");
-    const emptyFirstCheckbox = document.getElementById("empty-first");
+    
+    // อ้างอิง Checkbox ล้างข้อมูล
+    const emptyCheckboxes = document.querySelectorAll(".empty-checkbox-input");
+    const btnEmptySelectAll = document.getElementById("btn-empty-select-all");
+    const btnEmptyDeselectAll = document.getElementById("btn-empty-deselect-all");
 
-    // Select All / Deselect All
+    // Select All / Deselect All สำหรับเลือกซิงค์
     btnSelectAll.addEventListener("click", () => {
         tblCheckboxes.forEach(cb => cb.checked = true);
     });
     btnDeselectAll.addEventListener("click", () => {
         tblCheckboxes.forEach(cb => cb.checked = false);
+    });
+    
+    // Select All / Deselect All สำหรับล้างข้อมูล
+    btnEmptySelectAll.addEventListener("click", () => {
+        emptyCheckboxes.forEach(cb => cb.checked = true);
+    });
+    btnEmptyDeselectAll.addEventListener("click", () => {
+        emptyCheckboxes.forEach(cb => cb.checked = false);
     });
 
     // กำหนดวันที่เริ่มต้นในช่องเลือก (เริ่มต้นเป็นวันนี้และเมื่อวาน)
@@ -237,7 +249,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const checkedTables = [...document.querySelectorAll(".tbl-checkbox:checked")].map(cb => cb.value);
         const totalTables = document.querySelectorAll(".tbl-checkbox").length;
         const selectedTables = checkedTables.length === totalTables ? null : checkedTables;
-        const emptyFirst = emptyFirstCheckbox.checked;
+        
+        // อ่านค่าตารางที่ต้องการล้างข้อมูล
+        const checkedEmpty = [...document.querySelectorAll(".empty-checkbox-input:checked")].map(cb => cb.value);
+        const emptyTables = checkedEmpty.length > 0 ? checkedEmpty : null;
         
         const confirmMsg = `ยืนยันการเริ่มประมวลผลข้อมูลช่วงวันที่ ${start} ถึง ${end}? (ข้อมูลเก่าใน PostgreSQL ของช่วงวันที่ระบุจะถูกล้างและดึงทับใหม่)`;
         if (!confirm(confirmMsg)) return;
@@ -253,7 +268,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     startDate: start, 
                     endDate: end, 
                     tables: selectedTables,
-                    emptyFirst: emptyFirst
+                    emptyTables: emptyTables
                 })
             });
             

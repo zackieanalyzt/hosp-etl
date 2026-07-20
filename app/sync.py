@@ -945,7 +945,7 @@ TABLE_MAP = {
 }
 
 
-def run_full_etl(start_date, end_date, tables=None, empty_first=False):
+def run_full_etl(start_date, end_date, tables=None, empty_tables=None):
     """รันกระบวนการ ETL ตามที่เลือก พร้อมตรวจสอบและบันทึกประวัติ
     
     Args:
@@ -953,13 +953,21 @@ def run_full_etl(start_date, end_date, tables=None, empty_first=False):
         end_date: วันที่สิ้นสุด (str, YYYY-MM-DD)  
         tables: รายชื่อตารางที่ต้องการซิงค์ (list of str)
                 ถ้า None หรือ [] จะซิงค์ทั้งหมด
+        empty_tables: รายชื่อตารางที่ต้องการล้างข้อมูลก่อนซิงค์ (list of str)
+                      ถ้าไม่ต้องการล้าง ให้ส่ง None หรือ []
     """
     # ถ้าไม่ระบุตาราง → ซิงค์ทั้งหมด
     if not tables:
         tables = ALL_TABLES
     
+    # ถ้าไม่ระบุ empty_tables → [] (ไม่ล้าง)
+    if not empty_tables:
+        empty_tables = []
+    
     logger.info(f"============ เริ่มต้นกระบวนการ ETL ({start_date} ถึง {end_date}) ============")
     logger.info(f"📋 ตารางที่เลือก: {', '.join(tables)}")
+    if empty_tables:
+        logger.warning(f"🗑️ ตารางที่เลือกให้ล้างข้อมูลก่อน: {', '.join(empty_tables)}")
     
     # ── เช็คว่าตาราง audit มีอยู่หรือไม่ ──
     ensure_sync_audit_table()
@@ -970,8 +978,8 @@ def run_full_etl(start_date, end_date, tables=None, empty_first=False):
         logger.info(f"📅 ครั้งล่าสุดที่ซิงค์: {last_range['start_date']} ถึง {last_range['end_date']}"
                      f" (สถานะ: {last_range['status']}, {last_range['total_records'] or 0} records)")
     
-    # ── ตรวจสอบว่าช่วงวันที่นี้ซิงค์ไปแล้วหรือยัง (ยกเว้นใช้ --empty) ──
-    if not empty_first and is_date_range_synced(start_date, end_date):
+    # ── ตรวจสอบว่าช่วงวันที่นี้ซิงค์ไปแล้วหรือยัง (ถ้ามี empty_tables จะ bypass) ──
+    if not empty_tables and is_date_range_synced(start_date, end_date):
         msg = f"⚠️ ช่วงวันที่ {start_date} ถึง {end_date} ได้ทำการซิงค์ไปแล้ว จะข้ามการดำเนินการ"
         logger.warning(msg)
         raise ValueError(msg)
@@ -983,13 +991,13 @@ def run_full_etl(start_date, end_date, tables=None, empty_first=False):
     results = {}
     has_error = False
     
-    # ── ถ้า empty_first → ล้างข้อมูลตารางที่เลือกทั้งหมดก่อน ──
-    if empty_first:
+    # ── ถ้ามี empty_tables → ล้างข้อมูลเฉพาะตารางที่เลือกก่อน ──
+    if empty_tables:
         logger.warning("🗑️ เริ่มล้างข้อมูลตารางปลายทางที่เลือก...")
         try:
             pg_conn = get_pg_connection()
             with pg_conn.cursor() as cur:
-                for table_name in tables:
+                for table_name in empty_tables:
                     pg_table = TABLE_MAP.get(table_name)
                     if pg_table:
                         cur.execute(f"DELETE FROM {pg_table}")

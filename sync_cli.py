@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--start", help="วันที่เริ่มต้นดึงข้อมูล (YYYY-MM-DD) เช่น 2026-07-01")
     parser.add_argument("--end", help="วันที่สิ้นสุดการดึงข้อมูล (YYYY-MM-DD) เช่น 2026-07-02")
     parser.add_argument("--tables", help=f"เลือกตารางที่ต้องการซิงค์ คั่นด้วยคอมม่า เช่น opd_visit,items (มีทั้งหมด: {', '.join(ALL_TABLES)})")
-    parser.add_argument("--empty", action="store_true", help="ล้างข้อมูลตารางปลายทางก่อนซิงค์")
+    parser.add_argument("--empty-tables", help=f"เลือกตารางที่ต้องการล้างข้อมูลก่อนซิงค์ คั่นด้วยคอมม่า (มีทั้งหมด: {', '.join(ALL_TABLES)})")
     args = parser.parse_args()
     
     # ── แสดงประวัติการซิงค์ครั้งล่าสุดเสมอ ──
@@ -54,16 +54,24 @@ def main():
     else:
         print(f"📋 ตารางทั้งหมด: {', '.join(ALL_TABLES)}")
     
-    if args.empty:
-        print("⚠️  เปิดโหมดล้างข้อมูล: จะลบข้อมูลทั้งหมดในตารางปลายทางก่อนซิงค์")
-        confirm = input("   ยืนยัน? (yes/no): ").strip().lower()
+    # ── จัดการตารางที่ต้องการล้างข้อมูลก่อนซิงค์ ──
+    empty_tables = None
+    if args.empty_tables:
+        empty_tables = [t.strip() for t in args.empty_tables.split(",")]
+        invalid = [t for t in empty_tables if t not in ALL_TABLES]
+        if invalid:
+            print(f"❌ ไม่รู้จักตาราง: {', '.join(invalid)}")
+            print(f"   ตารางที่มี: {', '.join(ALL_TABLES)}")
+            sys.exit(1)
+        print(f"🗑️  ตารางที่เลือกให้ล้างข้อมูลก่อนซิงค์: {', '.join(empty_tables)}")
+        confirm = input("   ยืนยันล้างข้อมูล? (yes/no): ").strip().lower()
         if confirm != "yes":
             print("❌ ยกเลิกการทำงาน")
             sys.exit(0)
         
     try:
         print(f"🚀 เริ่มกระบวนการ ETL จาก HOSxP ไปยัง DW ช่วง {start_date} ถึง {end_date}...")
-        results = run_full_etl(start_date, end_date, tables, args.empty)
+        results = run_full_etl(start_date, end_date, tables, empty_tables)
         print("\n==============================================")
         print("🎉 เสร็จสิ้นกระบวนการประมวลผลข้อมูล!")
         print("==============================================")

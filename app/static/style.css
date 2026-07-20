@@ -671,35 +671,23 @@ footer {
     color: #fff;
 }
 
-/* ── Empty Table Checkbox ── */
-.empty-checkbox {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 12px 0;
-    padding: 10px 14px;
-    background: rgba(239, 68, 68, 0.08);
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 13px;
+/* ── Empty Table Selector ── */
+.empty-selector {
+    border-color: rgba(239, 68, 68, 0.25);
+    background: rgba(239, 68, 68, 0.04);
+}
+
+.empty-item input[type="checkbox"] {
+    accent-color: #ef4444 !important;
+}
+
+.empty-btn {
+    border-color: rgba(239, 68, 68, 0.3);
     color: #fca5a5;
-    transition: background 0.2s;
 }
 
-.empty-checkbox:hover {
-    background: rgba(239, 68, 68, 0.15);
-}
-
-.empty-checkbox input[type="checkbox"] {
-    accent-color: #ef4444;
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-}
-
-.empty-warning {
-    font-size: 11px;
-    color: rgba(239, 68, 68, 0.6);
+.empty-btn:hover {
+    border-color: #ef4444 !important;
+    background: rgba(239, 68, 68, 0.15) !important;
 }
 

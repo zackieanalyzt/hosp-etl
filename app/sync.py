@@ -1,5 +1,6 @@
 import datetime
 import logging
+import os
 from psycopg2.extras import execute_values
 from app.database import get_mysql_connection, get_pg_connection
 
@@ -14,11 +15,12 @@ ALL_TABLES = [
 ]
 
 # ตั้งค่า Logging
+log_file_path = os.getenv("LOG_FILE_PATH", "sync.log")
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s [%(levelname)s] %(message)s',
     handlers=[
-        logging.FileHandler("/Users/chin/n8n_ETL/sync.log", encoding="utf-8"),
+        logging.FileHandler(log_file_path, encoding="utf-8"),
         logging.StreamHandler()
     ]
 )

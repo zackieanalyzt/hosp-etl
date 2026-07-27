@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  etl-sync:
+    build: .
+    container_name: hospital-etl-sync
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:${APP_PORT:-8000}"
+    env_file:
+      - .env
+    environment:
+      # Force logs to be written to the mounted volume
+      - LOG_FILE_PATH=/app/logs/sync.log
+      # Ensure FastAPI binds to all network interfaces inside container
+      - APP_HOST=0.0.0.0
+    volumes:
+      # Persists sync logs on the physical host under a `./logs/` folder
+      - ./logs:/app/logs
+    extra_hosts:
+      # Allows the container to reference databases on the host using "host.docker.internal"
+      - "host.docker.internal:host-gateway"

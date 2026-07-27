@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // 3. ดึงสถานะระบบ (Status)
     async function updateStatus() {
         try {
-            const res = await fetch("/api/status");
+            const res = await fetch("api/status");
             if (!res.ok) throw new Error("Server response not OK");
             const data = await res.json();
             
@@ -201,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // 4. ดึงบันทึกการทำงาน (Log)
     async function fetchLogs() {
         try {
-            const res = await fetch("/api/logs?lines=60");
+            const res = await fetch("api/logs?lines=60");
             const data = await res.json();
             
             // เคลียร์ Log เก่า
@@ -269,7 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btnSync.disabled = true;
             btnSyncText.textContent = "กำลังส่งคำสั่งเข้าระบบ...";
             
-            const res = await fetch("/api/sync", {
+            const res = await fetch("api/sync", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ 

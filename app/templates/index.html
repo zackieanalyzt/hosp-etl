@@ -8,7 +8,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
+    <script>
+        // Dynamically set base href for relative URLs to support subpaths (e.g. /vitalflow)
+        (function() {
+            var path = window.location.pathname;
+            if (!path.endsWith('/')) path += '/';
+            document.write('<base href="' + path + '">');
+        })();
+    </script>
+    <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
     <div class="glass-bg"></div>
@@ -284,6 +292,6 @@
             <p>ระบบควบคุม ETL แบบไม่ต้องผ่าน n8n | พัฒนาด้วย FastAPI, Python และ APScheduler</p>
         </footer>
     </div>
-    <script src="/static/script.js"></script>
+    <script src="static/script.js"></script>
 </body>
 </html>

@@ -14,7 +14,8 @@ from app.sync import run_full_etl, logger, sync_progress, SOURCE_TABLES, get_las
 # โหลดค่าคอนฟิก
 load_dotenv()
 
-app = FastAPI(title="Hospital ETL Sync Service")
+root_path = os.getenv("ROOT_PATH", "")
+app = FastAPI(title="Hospital ETL Sync Service", root_path=root_path)
 
 # ค้นหาและกำหนดที่อยู่โฟลเดอร์สำหรับ Static files และ Templates
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -149,7 +150,7 @@ def trigger_manual_sync(req: SyncRequest, background_tasks: BackgroundTasks):
 @app.get("/api/logs")
 def get_logs(lines: int = 50):
     """ดึงข้อมูล sync.log 50 บรรทัดล่าสุดแสดงบน Dashboard"""
-    log_path = "/Users/chin/n8n_ETL/sync.log"
+    log_path = os.getenv("LOG_FILE_PATH", "sync.log")
     if not os.path.exists(log_path):
         return {"logs": ["ยังไม่มีบันทึกข้อมูลการทำงาน (Log)"]}
         

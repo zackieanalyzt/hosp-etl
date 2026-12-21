@@ -440,7 +440,7 @@ def sync_items(start_date, end_date):
         raise e
 
 def sync_items_summary(start_date, end_date):
-    """3. ดึงข้อมูลสรุปการใช้ยาและเวชภัณฑ์ และบันทึกลง Postgres Table: items_summary_by_2569"""
+    """3. ดึงข้อมูลสรุปการใช้ยาและเวชภัณฑ์ และบันทึกลง Postgres Table: items_summary_by_2570"""
     key = "items_summary"
     logger.info(f"เริ่มดึงข้อมูล items_summary ช่วง {start_date} ถึง {end_date}...")
     update_progress(key, "fetching", 0, 0)
@@ -497,7 +497,7 @@ def sync_items_summary(start_date, end_date):
         last_update = get_current_timestamp()
         
         insert_query = """
-        INSERT INTO items_summary_by_2569 (
+        INSERT INTO items_summary_by_2570 (
             total_quantity, total_price, last_update, visit_type, 
             item_common_name, item_group, byear, year, month, date
         ) VALUES %s;
@@ -511,7 +511,7 @@ def sync_items_summary(start_date, end_date):
             # ลบประวัติเดิมของวันที่ตรงกันเพื่อเริ่มดึงรอบใหม่
             distinct_days = list(set([(r.get("year"), r.get("month"), r.get("date")) for r in rows]))
             for yr, mn, dt in distinct_days:
-                pg_cur.execute("DELETE FROM items_summary_by_2569 WHERE year = %s AND month = %s AND date = %s", (yr, mn, dt))
+                pg_cur.execute("DELETE FROM items_summary_by_2570 WHERE year = %s AND month = %s AND date = %s", (yr, mn, dt))
             
             for i in range(0, total_rows, chunk_size):
                 chunk = rows[i:i + chunk_size]
@@ -940,7 +940,7 @@ SYNC_FUNCTIONS = {
 TABLE_MAP = {
     "opd_visit": "opd_visit",
     "items": "items",
-    "items_summary": "items_summary_by_2569",
+    "items_summary": "items_summary_by_2570",
     "clinicmember_fullname": "clinicmember_fullname",
     "clinicmember_main": "clinicmember",
     "clinicmember_labvisit": "clinicmember_labvisit_result",
